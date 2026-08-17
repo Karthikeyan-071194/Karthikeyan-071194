@@ -1,0 +1,745 @@
+<title>PlasmidBench</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/* ---------- Theme tokens ---------- */
+:root{
+  --bg:#F3F5F8; --panel:#FFFFFF; --ink:#1B2432; --ink-soft:#5A6478; --line:#D9DEE7;
+  --accent:#0E7C7B; --accent-ink:#0A5C5B; --accent-soft:#E0F0EF;
+  --cut:#B3403A; --sel:#FFE9A8; --sel-ink:#6B5200;
+  --gold:#C9971C; --green:#3E8A4E; --violet:#7B5EA7; --blue:#3D6FB4; --rose:#B5556E; --slate:#5B7285;
+  --mono:"SF Mono","Cascadia Mono","JetBrains Mono",Consolas,"Liberation Mono",monospace;
+  --ui:"Avenir Next",Avenir,"Segoe UI",system-ui,-apple-system,sans-serif;
+  --shadow:0 1px 3px rgba(20,28,44,.08);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#141922; --panel:#1C2330; --ink:#E7EBF2; --ink-soft:#93A0B4; --line:#303A4C;
+    --accent:#3AB3AE; --accent-ink:#7FD6D2; --accent-soft:#173A3B;
+    --cut:#E06A62; --sel:#4A3E14; --sel-ink:#FFD867;
+    --gold:#E0B54A; --green:#63B573; --violet:#A48BD1; --blue:#6E9DE0; --rose:#D98BA0; --slate:#8CA3B5;
+    --shadow:0 1px 3px rgba(0,0,0,.4);
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#141922; --panel:#1C2330; --ink:#E7EBF2; --ink-soft:#93A0B4; --line:#303A4C;
+  --accent:#3AB3AE; --accent-ink:#7FD6D2; --accent-soft:#173A3B;
+  --cut:#E06A62; --sel:#4A3E14; --sel-ink:#FFD867;
+  --gold:#E0B54A; --green:#63B573; --violet:#A48BD1; --blue:#6E9DE0; --rose:#D98BA0; --slate:#8CA3B5;
+  --shadow:0 1px 3px rgba(0,0,0,.4);
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 var(--ui);display:flex;flex-direction:column}
+button,select,input{font:inherit;color:inherit}
+button{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:4px 10px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button:focus-visible,input:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.ghost{border-color:transparent;background:transparent}
+input[type=text],input[type=number],select{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:4px 8px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+
+/* ---------- Chrome ---------- */
+#toolbar{display:flex;align-items:center;gap:6px;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+#brand{display:flex;align-items:baseline;gap:8px;margin-right:10px}
+#brand b{font-size:15px;letter-spacing:.2px}
+#brand span{font-size:11px;color:var(--ink-soft);text-transform:uppercase;letter-spacing:.12em}
+.tb-sep{width:1px;align-self:stretch;background:var(--line);margin:0 4px}
+#main{flex:1;display:flex;min-height:0}
+#side{width:250px;min-width:250px;border-right:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;overflow-y:auto}
+#work{flex:1;display:flex;flex-direction:column;min-width:0}
+#tabs{display:flex;gap:2px;padding:6px 10px 0;border-bottom:1px solid var(--line);background:var(--bg)}
+#tabs button{border:1px solid transparent;border-bottom:none;border-radius:8px 8px 0 0;padding:6px 14px;background:transparent;color:var(--ink-soft)}
+#tabs button.on{background:var(--panel);border-color:var(--line);color:var(--ink);font-weight:600}
+.pane{flex:1;overflow:auto;background:var(--panel);display:none;min-height:0}
+.pane.on{display:block}
+#status{display:flex;gap:18px;padding:5px 14px;border-top:1px solid var(--line);background:var(--panel);font-size:12px;color:var(--ink-soft);flex-wrap:wrap}
+#status b{color:var(--ink);font-variant-numeric:tabular-nums}
+
+/* ---------- Sidebar ---------- */
+.sb-h{font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--ink-soft);padding:12px 14px 4px}
+.sb-box{padding:4px 14px 10px;border-bottom:1px solid var(--line)}
+#docname{font-weight:700;font-size:15px;word-break:break-all}
+#docmeta{color:var(--ink-soft);font-size:12px;font-variant-numeric:tabular-nums}
+.feat-row{display:flex;align-items:center;gap:8px;padding:4px 14px;cursor:pointer;font-size:13px}
+.feat-row:hover{background:var(--accent-soft)}
+.swatch{width:10px;height:10px;border-radius:3px;flex:none}
+.feat-row .fr-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.feat-row .fr-pos{color:var(--ink-soft);font-size:11px;font-variant-numeric:tabular-nums}
+
+/* ---------- Sequence view ---------- */
+#seqpane{font-family:var(--mono);font-size:13px;line-height:1.35;padding:16px 20px;white-space:pre}
+.seqline{display:flex}
+.lnum{width:70px;text-align:right;padding-right:14px;color:var(--ink-soft);user-select:none;font-variant-numeric:tabular-nums}
+.bases span{cursor:text}
+.bases span.selbase{background:var(--sel);color:var(--sel-ink)}
+.bases span.hit{outline:1px solid var(--cut)}
+.comp{color:var(--ink-soft)}
+.aa{color:var(--accent-ink);letter-spacing:0}
+.ruler{color:var(--ink-soft);user-select:none}
+
+/* ---------- Tables ---------- */
+table.data{border-collapse:collapse;width:100%;font-size:13px}
+table.data th{position:sticky;top:0;background:var(--panel);text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--ink-soft);border-bottom:1px solid var(--line);padding:8px 12px}
+table.data td{border-bottom:1px solid var(--line);padding:6px 12px;font-variant-numeric:tabular-nums}
+table.data tr:hover td{background:var(--accent-soft)}
+table.data td.mono{font-family:var(--mono);font-size:12px}
+.pill{display:inline-block;padding:1px 8px;border-radius:99px;font-size:11px;font-weight:600;background:var(--accent-soft);color:var(--accent-ink)}
+.pane-pad{padding:14px 18px}
+.pane-tools{display:flex;gap:8px;align-items:center;padding:10px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap;position:sticky;top:0;background:var(--panel);z-index:2}
+.hint{color:var(--ink-soft);font-size:12px}
+
+/* ---------- Map ---------- */
+#mappane.on{display:flex;flex-direction:column}
+#mapwrap{flex:1;display:flex;align-items:center;justify-content:center;min-height:420px}
+#linwrap{border-top:1px solid var(--line);padding:6px 0}
+svg text{font-family:var(--ui)}
+svg .maplabel{font-size:11.5px;fill:var(--ink)}
+svg .enzlabel{font-size:10.5px;fill:var(--cut)}
+svg .center1{font-size:18px;font-weight:700;fill:var(--ink)}
+svg .center2{font-size:12px;fill:var(--ink-soft)}
+
+/* ---------- Dialog ---------- */
+dialog{border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);box-shadow:var(--shadow);padding:18px;min-width:340px}
+dialog::backdrop{background:rgba(10,14,22,.45)}
+dialog h3{margin:0 0 12px;font-size:15px}
+.frow{display:flex;gap:8px;align-items:center;margin-bottom:10px}
+.frow label{width:90px;color:var(--ink-soft);font-size:12px}
+.frow input,.frow select{flex:1}
+.dlg-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}
+textarea{width:100%;min-height:140px;background:var(--panel);border:1px solid var(--line);border-radius:6px;color:var(--ink);font-family:var(--mono);font-size:12px;padding:8px}
+#gcplot{border:1px solid var(--line);border-radius:8px;max-width:100%}
+kbd{font-family:var(--mono);font-size:11px;border:1px solid var(--line);border-radius:4px;padding:0 4px;background:var(--bg)}
+</style>
+
+<div id="toolbar">
+  <div id="brand"><b>PlasmidBench</b><span>sequence studio</span></div>
+  <button id="b-new">New</button>
+  <button id="b-open">Open…</button>
+  <button id="b-savegb">Save GenBank</button>
+  <button id="b-savefa">Save FASTA</button>
+  <div class="tb-sep"></div>
+  <button id="b-undo" title="Ctrl+Z">Undo</button>
+  <button id="b-redo" title="Ctrl+Y">Redo</button>
+  <div class="tb-sep"></div>
+  <button id="b-find" title="Ctrl+F">Find…</button>
+  <button id="b-goto">Go to…</button>
+  <button id="b-insert">Insert…</button>
+  <button id="b-delete">Delete sel</button>
+  <button id="b-rc">Rev-comp sel</button>
+  <button id="b-copy">Copy sel</button>
+  <div class="tb-sep"></div>
+  <label class="hint">Topology
+    <select id="topology"><option value="circular">circular</option><option value="linear">linear</option></select>
+  </label>
+  <input type="file" id="filein" accept=".gb,.gbk,.genbank,.fa,.fasta,.txt,.seq" hidden>
+</div>
+
+<div id="main">
+  <aside id="side">
+    <div class="sb-box">
+      <div class="sb-h">Document</div>
+      <div id="docname"></div>
+      <div id="docmeta"></div>
+    </div>
+    <div class="sb-h">Features</div>
+    <div id="featlist"></div>
+  </aside>
+  <section id="work">
+    <nav id="tabs"></nav>
+    <div class="pane" id="mappane">
+      <div class="pane-tools">
+        <label class="hint">Enzyme labels
+          <select id="mapenz"><option value="unique">unique cutters</option><option value="two">≤ 2 sites</option><option value="none">none</option></select>
+        </label>
+        <span class="hint">Click a feature arc to select its range.</span>
+      </div>
+      <div id="mapwrap"></div>
+      <div id="linwrap"></div>
+    </div>
+    <div class="pane" id="seqpane-outer">
+      <div class="pane-tools">
+        <label class="hint"><input type="checkbox" id="showcomp" checked> complement strand</label>
+        <label class="hint"><input type="checkbox" id="showtrans"> translate selection</label>
+        <span class="hint">Click a base, then <kbd>Shift</kbd>-click to select a range. Type A/C/G/T to insert at caret.</span>
+      </div>
+      <div id="seqpane" tabindex="0"></div>
+    </div>
+    <div class="pane" id="enzpane">
+      <div class="pane-tools">
+        <label class="hint">Show
+          <select id="enzfilter"><option value="all">all enzymes</option><option value="cutters">cutters only</option><option value="unique">unique cutters</option><option value="absent">non-cutters</option></select>
+        </label>
+        <button id="b-digest">Simulate digest…</button>
+      </div>
+      <div id="enzbody"></div>
+    </div>
+    <div class="pane" id="featpane">
+      <div class="pane-tools">
+        <button id="b-addfeat" class="primary">Add feature from selection</button>
+        <span class="hint">Select a range in the Sequence tab first.</span>
+      </div>
+      <div id="featbody"></div>
+    </div>
+    <div class="pane" id="orfpane">
+      <div class="pane-tools">
+        <label class="hint">Min length <input type="number" id="orfmin" value="100" min="10" style="width:70px"> aa</label>
+        <button id="b-orfscan" class="primary">Scan 6 frames</button>
+      </div>
+      <div id="orfbody" class="pane-pad hint">Run a scan to list open reading frames on both strands.</div>
+    </div>
+    <div class="pane" id="primpane">
+      <div class="pane-tools">
+        <button id="b-addprimer" class="primary">Add primer…</button>
+        <span class="hint">Primers are matched against both strands; Tm uses the wallace / %GC rule.</span>
+      </div>
+      <div id="primbody"></div>
+      <div class="pane-pad">
+        <div class="sb-h" style="padding-left:0">GC content · 40 bp window</div>
+        <canvas id="gcplot" width="900" height="140"></canvas>
+      </div>
+    </div>
+    <div class="pane" id="histpane"><div id="histbody"></div></div>
+  </section>
+</div>
+
+<div id="status">
+  <span>Length <b id="st-len">0</b> bp</span>
+  <span>GC <b id="st-gc">0%</b></span>
+  <span>Selection <b id="st-sel">none</b></span>
+  <span id="st-selstats"></span>
+  <span style="margin-left:auto" id="st-msg"></span>
+</div>
+
+<dialog id="dlg"><form method="dialog" id="dlgform"></form></dialog>
+
+<script>
+"use strict";
+/* ================= Core model ================= */
+const S = {
+  name:"pBench-Demo", seq:"", circular:true,
+  features:[], primers:[], sel:{a:0,b:0}, // 0-based, b exclusive; caret when a==b
+  undo:[], redo:[], history:[]
+};
+const COMP={A:"T",T:"A",G:"C",C:"G",R:"Y",Y:"R",S:"S",W:"W",K:"M",M:"K",B:"V",V:"B",D:"H",H:"D",N:"N"};
+const IUPAC={A:"A",C:"C",G:"G",T:"T",R:"[AG]",Y:"[CT]",S:"[GC]",W:"[AT]",K:"[GT]",M:"[AC]",B:"[CGT]",D:"[AGT]",H:"[ACT]",V:"[ACG]",N:"[ACGT]"};
+const CODON={TTT:"F",TTC:"F",TTA:"L",TTG:"L",CTT:"L",CTC:"L",CTA:"L",CTG:"L",ATT:"I",ATC:"I",ATA:"I",ATG:"M",
+GTT:"V",GTC:"V",GTA:"V",GTG:"V",TCT:"S",TCC:"S",TCA:"S",TCG:"S",CCT:"P",CCC:"P",CCA:"P",CCG:"P",
+ACT:"T",ACC:"T",ACA:"T",ACG:"T",GCT:"A",GCC:"A",GCA:"A",GCG:"A",TAT:"Y",TAC:"Y",TAA:"*",TAG:"*",
+CAT:"H",CAC:"H",CAA:"Q",CAG:"Q",AAT:"N",AAC:"N",AAA:"K",AAG:"K",GAT:"D",GAC:"D",GAA:"E",GAG:"E",
+TGT:"C",TGC:"C",TGA:"*",TGG:"W",CGT:"R",CGC:"R",CGA:"R",CGG:"R",AGT:"S",AGC:"S",AGA:"R",AGG:"R",
+GGT:"G",GGC:"G",GGA:"G",GGG:"G"};
+const FCOLORS={CDS:"var(--blue)",promoter:"var(--violet)",terminator:"var(--slate)",rep_origin:"var(--green)",
+misc_feature:"var(--gold)",primer_bind:"var(--rose)",gene:"var(--blue)"};
+const revcomp=s=>[...s.toUpperCase()].reverse().map(c=>COMP[c]||"N").join("");
+const comp=s=>[...s.toUpperCase()].map(c=>COMP[c]||"N").join("");
+const gc=s=>s.length?((s.match(/[GC]/gi)||[]).length/s.length*100):0;
+function translate(s){let out="";for(let i=0;i+3<=s.length;i+=3)out+=CODON[s.substr(i,3)]||"X";return out;}
+function tm(s){s=s.toUpperCase();const n=s.length;if(!n)return 0;const g=(s.match(/[GC]/g)||[]).length;
+  return n<14 ? 2*(n-g)+4*g : 64.9+41*(g-16.4)/n;}
+function mw(s){const w={A:313.21,T:304.2,G:329.21,C:289.18};let t=0;for(const c of s.toUpperCase())t+=w[c]||308;return t-61.96;}
+function fmt(n){return n.toLocaleString("en-US");}
+
+/* ================= Restriction enzymes (site, top-strand cut offset) ================= */
+const ENZYMES=[["EcoRI","GAATTC",1],["BamHI","GGATCC",1],["HindIII","AAGCTT",1],["XhoI","CTCGAG",1],
+["XbaI","TCTAGA",1],["SalI","GTCGAC",1],["NotI","GCGGCCGC",2],["NcoI","CCATGG",1],["NdeI","CATATG",2],
+["KpnI","GGTACC",5],["SacI","GAGCTC",5],["SphI","GCATGC",5],["PstI","CTGCAG",5],["SmaI","CCCGGG",3],
+["XmaI","CCCGGG",1],["EcoRV","GATATC",3],["PvuII","CAGCTG",3],["ScaI","AGTACT",3],["StuI","AGGCCT",3],
+["HpaI","GTTAAC",3],["DraI","TTTAAA",3],["SspI","AATATT",3],["BglII","AGATCT",1],["SpeI","ACTAGT",1],
+["NheI","GCTAGC",1],["MluI","ACGCGT",1],["AflII","CTTAAG",1],["AgeI","ACCGGT",1],["AvrII","CCTAGG",1],
+["ClaI","ATCGAT",2],["ApaI","GGGCCC",5],["PacI","TTAATTAA",5],["PmeI","GTTTAAAC",4],["FseI","GGCCGGCC",6],
+["AscI","GGCGCGCC",2],["SacII","CCGCGG",4],["SbfI","CCTGCAGG",6],["PvuI","CGATCG",4],["EagI","CGGCCG",1],
+["BsrGI","TGTACA",1],["BspEI","TCCGGA",1],["HincII","GTYRAC",3],["AatII","GACGTC",5],["BsaI","GGTCTC",1]];
+
+function iupacRegex(site){return new RegExp([...site.toUpperCase()].map(c=>IUPAC[c]||c).join(""),"g");}
+function findSites(site){ // returns sorted unique 0-based start positions on the plasmid coordinate system
+  const L=S.seq.length; if(!L) return [];
+  const wrap=S.circular? S.seq+S.seq.slice(0,Math.min(site.length-1,L)) : S.seq;
+  const hits=new Set();
+  for(const pat of new Set([site.toUpperCase(),revcomp(site)])){
+    const re=iupacRegex(pat); let m;
+    while((m=re.exec(wrap))!==null){ if(m.index<L) hits.add(m.index); re.lastIndex=m.index+1; }
+  }
+  return [...hits].sort((x,y)=>x-y);
+}
+function enzymeReport(){return ENZYMES.map(([name,site,cut])=>({name,site,cut,pos:findSites(site)}))
+  .sort((a,b)=>a.name.localeCompare(b.name));}
+
+/* ================= History / undo ================= */
+function snapshot(){return {seq:S.seq,features:JSON.parse(JSON.stringify(S.features)),primers:JSON.parse(JSON.stringify(S.primers)),circular:S.circular,name:S.name};}
+function commit(label){
+  S.undo.push(S._last||snapshot()); if(S.undo.length>100)S.undo.shift();
+  S.redo.length=0; S._last=snapshot();
+  S.history.unshift({t:new Date().toLocaleTimeString(),label,len:S.seq.length});
+  renderAll(); msg(label);
+}
+function restore(snap){Object.assign(S,{seq:snap.seq,features:snap.features,primers:snap.primers,circular:snap.circular,name:snap.name});S._last=snapshot();clampSel();renderAll();}
+function doUndo(){if(!S.undo.length)return msg("Nothing to undo");S.redo.push(snapshot());restore(S.undo.pop());msg("Undid");}
+function doRedo(){if(!S.redo.length)return msg("Nothing to redo");S.undo.push(snapshot());restore(S.redo.pop());msg("Redid");}
+
+/* ================= Editing ================= */
+function shiftFeatures(pos,delta){ // after insert(+)/delete(-) at pos
+  const move=x=> x>=pos ? Math.max(pos,x+delta) : x;
+  for(const arr of [S.features,S.primers]) for(const f of arr){f.start=move(f.start);f.end=move(f.end);
+    if(f.end<=f.start){f._dead=true;}}
+  S.features=S.features.filter(f=>!f._dead); S.primers=S.primers.filter(f=>!f._dead);
+}
+function insertSeq(pos,txt){
+  txt=txt.toUpperCase().replace(/[^ACGTRYSWKMBDHVN]/g,""); if(!txt)return;
+  S.seq=S.seq.slice(0,pos)+txt+S.seq.slice(pos); shiftFeatures(pos,txt.length);
+  S.sel={a:pos+txt.length,b:pos+txt.length};
+  commit(`Inserted ${txt.length} bp at ${fmt(pos+1)}`);
+}
+function deleteRange(a,b){ if(b<=a)return;
+  S.seq=S.seq.slice(0,a)+S.seq.slice(b); shiftFeatures(b,-(b-a)); shiftFeatures(a,0);
+  S.sel={a,b:a}; commit(`Deleted ${fmt(b-a)} bp (${fmt(a+1)}–${fmt(b)})`);
+}
+function rcRange(a,b){ if(b<=a)return;
+  S.seq=S.seq.slice(0,a)+revcomp(S.seq.slice(a,b))+S.seq.slice(b);
+  commit(`Reverse-complemented ${fmt(a+1)}–${fmt(b)}`);
+}
+function clampSel(){const L=S.seq.length;S.sel.a=Math.min(Math.max(0,S.sel.a),L);S.sel.b=Math.min(Math.max(S.sel.a,S.sel.b),L);}
+function setSel(a,b,scroll){S.sel={a:Math.min(a,b),b:Math.max(a,b)};renderSeq();renderStatus();renderMap();
+  if(scroll){const el=document.querySelector(`[data-i="${S.sel.a}"]`);if(el)el.scrollIntoView({block:"center"});}}
+
+/* ================= GenBank / FASTA I/O ================= */
+function toFasta(){const lines=[">"+S.name+" "+S.seq.length+" bp "+(S.circular?"circular":"linear")];
+  for(let i=0;i<S.seq.length;i+=70)lines.push(S.seq.substr(i,70)); return lines.join("\n")+"\n";}
+function toGenbank(){
+  const d=new Date(),mon=["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"][d.getMonth()];
+  let out=`LOCUS       ${S.name.padEnd(16).slice(0,16)} ${String(S.seq.length).padStart(10)} bp    DNA     ${S.circular?"circular":"linear  "} SYN ${String(d.getDate()).padStart(2,"0")}-${mon}-${d.getFullYear()}\n`;
+  out+=`DEFINITION  ${S.name}, exported from PlasmidBench.\nFEATURES             Location/Qualifiers\n`;
+  const all=[...S.features,...S.primers.map(p=>({...p,type:"primer_bind"}))].sort((a,b)=>a.start-b.start);
+  for(const f of all){
+    const loc=f.strand<0?`complement(${f.start+1}..${f.end})`:`${f.start+1}..${f.end}`;
+    out+=`     ${(f.type||"misc_feature").padEnd(16)}${loc}\n                     /label="${f.name}"\n`;
+    if(f.color)out+=`                     /note="color: ${f.color}"\n`;
+  }
+  out+="ORIGIN\n";
+  for(let i=0;i<S.seq.length;i+=60){
+    let line=String(i+1).padStart(9);
+    for(let j=0;j<60&&i+j<S.seq.length;j+=10)line+=" "+S.seq.substr(i+j,10).toLowerCase();
+    out+=line+"\n";
+  }
+  return out+"//\n";
+}
+function parseGenbank(text){
+  const nameM=text.match(/^LOCUS\s+(\S+)/m);
+  const circ=/\bcircular\b/i.test(text.split("\n",1)[0]||"");
+  const seq=(text.split(/^ORIGIN.*$/m)[1]||"").replace(/[^a-zA-Z]/g,"").toUpperCase();
+  const feats=[];
+  const fsec=text.split(/^FEATURES.*$/m)[1];
+  if(fsec){
+    const lines=fsec.split(/^ORIGIN/m)[0].split("\n");
+    let cur=null;
+    for(const ln of lines){
+      const head=ln.match(/^ {5}(\S+)\s+(complement\()?<?(\d+)\.\.>?(\d+)\)?/);
+      if(head){cur={type:head[1],strand:head[2]?-1:1,start:+head[3]-1,end:+head[4],name:head[1]};feats.push(cur);continue;}
+      const lab=ln.match(/\/(?:label|gene|product|note)="?([^"\n]+)"?/);
+      if(lab&&cur&&!cur._named&&!/^color:/.test(lab[1])){cur.name=lab[1];cur._named=true;}
+    }
+  }
+  return {name:nameM?nameM[1]:"imported",seq,circular:circ,
+    features:feats.filter(f=>f.type!=="source"&&f.type!=="primer_bind").map(f=>({name:f.name,type:f.type,start:f.start,end:f.end,strand:f.strand,color:FCOLORS[f.type]||"var(--gold)"})),
+    primers:feats.filter(f=>f.type==="primer_bind").map(f=>({name:f.name,start:f.start,end:f.end,strand:f.strand,seq:""}))};
+}
+function parseFasta(text){
+  const nameM=text.match(/^>\s*(\S+)/);
+  return {name:nameM?nameM[1]:"imported",circular:false,features:[],primers:[],
+    seq:text.replace(/^>.*$/gm,"").replace(/[^a-zA-Z]/g,"").toUpperCase()};
+}
+function loadDoc(d){
+  Object.assign(S,{name:d.name,seq:d.seq,circular:d.circular,features:d.features||[],primers:d.primers||[],sel:{a:0,b:0},undo:[],redo:[],history:[]});
+  S._last=snapshot(); S.history.unshift({t:new Date().toLocaleTimeString(),label:`Opened ${d.name} (${fmt(d.seq.length)} bp)`,len:d.seq.length});
+  renderAll();
+}
+function download(fn,text){const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([text],{type:"text/plain"}));a.download=fn;a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),5000);}
+
+/* ================= Demo plasmid (deterministic) ================= */
+function demoPlasmid(){
+  let seed=42; const rnd=()=> (seed=(seed*1103515245+12345)&0x7fffffff)/0x7fffffff;
+  const bases="ACGT", rndSeq=n=>{let s="";for(let i=0;i<n;i++)s+=bases[Math.floor(rnd()*4)];return s;};
+  const CODS=["GCT","GCC","GAA","GAT","AAA","CTG","GTT","TCT","ACC","ATT","CAG","CGT","AAC","GGC","TTC","CAT","TGG","TAC","CCG","ATG"];
+  const orf=nAA=>{let s="ATG";for(let i=0;i<nAA-1;i++)s+=CODS[Math.floor(rnd()*CODS.length)];return s+"TAA";};
+  let seq="",feats=[];
+  const add=(name,type,frag,strand=1,color)=>{const start=seq.length;seq+=frag;
+    feats.push({name,type,start,end:seq.length,strand,color:color||FCOLORS[type]||"var(--gold)"});};
+  const gap=n=>{seq+=rndSeq(n);};
+  add("ori","rep_origin",rndSeq(589)); gap(80);
+  add("AmpR promoter","promoter",rndSeq(105));
+  add("AmpR","CDS",orf(286),1,"var(--gold)"); gap(120);
+  add("lac promoter","promoter",rndSeq(90));
+  add("lacZα","CDS",orf(107),1); gap(30);
+  add("T7 promoter","promoter","TAATACGACTCACTATAGGG");
+  const mcs="GAATTCGGATCCAAGCTTCTCGAGTCTAGAGTCGACCTGCAGGCATGCGCGGCCGC";
+  add("MCS","misc_feature",mcs,1,"var(--slate)"); gap(15);
+  add("Reporter (sfGFP-like)","CDS",orf(238),1,"var(--green)");
+  add("T7 terminator","terminator",rndSeq(48)); gap(160);
+  add("KanR","CDS",revcomp(orf(271)),-1,"var(--rose)"); gap(140);
+  return {name:"pBench-Demo",seq,circular:true,features:feats,
+    primers:[{name:"T7 fwd",seq:"TAATACGACTCACTATAGGG",start:0,end:0,strand:1}].map(p=>{
+      const i=seq.indexOf(p.seq);return {...p,start:i,end:i+p.seq.length};})};
+}
+
+/* ================= Rendering ================= */
+const $=id=>document.getElementById(id);
+function msg(t){$("st-msg").textContent=t;}
+const TABS=[["mappane","Map"],["seqpane-outer","Sequence"],["enzpane","Enzymes"],["featpane","Features"],["orfpane","ORFs"],["primpane","Primers"],["histpane","History"]];
+let curTab="mappane";
+function renderTabs(){$("tabs").innerHTML=TABS.map(([id,l])=>`<button data-tab="${id}" class="${id===curTab?"on":""}">${l}</button>`).join("");
+  document.querySelectorAll(".pane").forEach(p=>p.classList.toggle("on",p.id===curTab||("seqpane-outer"===curTab&&p.id==="seqpane-outer")));}
+$("tabs").addEventListener("click",e=>{const b=e.target.closest("[data-tab]");if(!b)return;curTab=b.dataset.tab;renderTabs();
+  if(curTab==="primpane")drawGC();});
+
+function renderStatus(){
+  $("st-len").textContent=fmt(S.seq.length);
+  $("st-gc").textContent=gc(S.seq).toFixed(1)+"%";
+  const {a,b}=S.sel;
+  if(b>a){const sub=S.seq.slice(a,b);
+    $("st-sel").textContent=`${fmt(a+1)}–${fmt(b)} (${fmt(b-a)} bp)`;
+    $("st-selstats").textContent=`sel GC ${gc(sub).toFixed(1)}% · Tm ${tm(sub).toFixed(1)} °C · MW ${fmt(Math.round(mw(sub)))} Da`;
+  } else {$("st-sel").textContent=b===0&&a===0?"none":`caret at ${fmt(a+1)}`;$("st-selstats").textContent="";}
+  $("docname").textContent=S.name;
+  $("docmeta").textContent=`${fmt(S.seq.length)} bp · ${S.circular?"circular":"linear"} DNA · ${S.features.length} features`;
+  $("topology").value=S.circular?"circular":"linear";
+}
+function renderSidebar(){
+  $("featlist").innerHTML=S.features.map((f,i)=>`<div class="feat-row" data-fi="${i}">
+    <span class="swatch" style="background:${f.color}"></span>
+    <span class="fr-name">${esc(f.name)}</span><span class="fr-pos">${fmt(f.start+1)}–${fmt(f.end)}${f.strand<0?" ⟲":""}</span></div>`).join("")
+    ||`<div class="pane-pad hint">No features yet.</div>`;
+}
+$("featlist").addEventListener("click",e=>{const r=e.target.closest("[data-fi]");if(!r)return;
+  const f=S.features[+r.dataset.fi];curTab="seqpane-outer";renderTabs();setSel(f.start,f.end,true);});
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+/* ---- Sequence view ---- */
+function featAt(i){return S.features.find(f=>i>=f.start&&i<f.end);}
+function renderSeq(){
+  const pane=$("seqpane"),L=S.seq.length;
+  if(L>60000){pane.textContent="Sequence over 60 kb — per-base view disabled. Use Find / Go to, maps and tables still work.\n\n"+S.seq.replace(/(.{60})/g,"$1\n");return;}
+  const showC=$("showcomp").checked, showT=$("showtrans").checked,{a,b}=S.sel;
+  let html="";
+  for(let i=0;i<L;i+=60){
+    const chunk=S.seq.substr(i,60);
+    let row="";
+    for(let j=0;j<chunk.length;j++){
+      const p=i+j,f=featAt(p);
+      const cls=(p>=a&&p<b)?"selbase":"";
+      const st=f?`style="border-bottom:2px solid ${f.color}"`:"";
+      row+=`<span class="${cls}" data-i="${p}" ${st}>${chunk[j]}${(j%10===9&&j<59)?" ":""}</span>`;
+    }
+    html+=`<div class="seqline"><span class="lnum">${fmt(i+1)}</span><span class="bases">${row}</span></div>`;
+    if(showC)html+=`<div class="seqline comp"><span class="lnum"></span><span>${comp(chunk).replace(/(.{10})/g,"$1 ").trimEnd()}</span></div>`;
+    if(showT&&b>a){ // translation of selection, frame from sel start
+      let t="";
+      for(let j=0;j<chunk.length;j++){const p=i+j;
+        if(p>=a&&p<b&&(p-a)%3===1){const cod=S.seq.substr(p-1,3);t+=CODON[cod]||"X";}else t+=" ";
+        if(j%10===9&&j<59)t+=" ";}
+      if(t.trim())html+=`<div class="seqline aa"><span class="lnum"></span><span>${t}</span></div>`;
+    }
+  }
+  pane.innerHTML=html||'<span class="hint">Empty sequence — use Insert… or Open… to begin.</span>';
+}
+let anchorPos=null;
+$("seqpane").addEventListener("mousedown",e=>{const s=e.target.closest("[data-i]");if(!s)return;
+  const p=+s.dataset.i;
+  if(e.shiftKey&&anchorPos!==null){setSel(anchorPos,p+1);}else{anchorPos=p;setSel(p,p);}
+  $("seqpane").focus();e.preventDefault();});
+$("seqpane").addEventListener("keydown",e=>{
+  const k=e.key.toUpperCase();
+  if("ACGTN".includes(k)&&k.length===1&&!e.ctrlKey&&!e.metaKey){insertSeq(S.sel.a,k);e.preventDefault();}
+  else if(e.key==="Backspace"){const {a,b}=S.sel; if(b>a)deleteRange(a,b);else if(a>0)deleteRange(a-1,a);e.preventDefault();}
+  else if(e.key==="Delete"){const {a,b}=S.sel; if(b>a)deleteRange(a,b);else if(a<S.seq.length)deleteRange(a,a+1);e.preventDefault();}
+});
+$("showcomp").addEventListener("change",renderSeq);
+$("showtrans").addEventListener("change",renderSeq);
+
+/* ---- Circular + linear maps ---- */
+function arcPath(cx,cy,r1,r2,a1,a2){ // angles rad
+  const large=(a2-a1)>Math.PI?1:0;
+  const p=(r,a)=>[cx+r*Math.cos(a),cy+r*Math.sin(a)];
+  const [x1,y1]=p(r1,a1),[x2,y2]=p(r1,a2),[x3,y3]=p(r2,a2),[x4,y4]=p(r2,a1);
+  return `M${x1},${y1} A${r1},${r1} 0 ${large} 1 ${x2},${y2} L${x3},${y3} A${r2},${r2} 0 ${large} 0 ${x4},${y4} Z`;
+}
+function renderMap(){
+  const wrap=$("mapwrap"),L=S.seq.length; if(!L){wrap.innerHTML="";$("linwrap").innerHTML="";return;}
+  const W=560,H=470,cx=W/2,cy=H/2,R=150;
+  const ang=p=>(p/L)*2*Math.PI-Math.PI/2;
+  let svg=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Plasmid map of ${esc(S.name)}">`;
+  svg+=`<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="var(--line)" stroke-width="2"/>`;
+  if(!S.circular){ // mark linear break at 12 o'clock
+    svg+=`<line x1="${cx-6}" y1="${cy-R-8}" x2="${cx+6}" y2="${cy-R+8}" stroke="var(--bg)" stroke-width="10"/>`;
+  }
+  // selection arc
+  if(S.sel.b>S.sel.a)svg+=`<path d="${arcPath(cx,cy,R+7,R-7,ang(S.sel.a),ang(S.sel.b))}" fill="var(--sel)" opacity=".9"/>`;
+  // features
+  S.features.forEach((f,i)=>{
+    const a1=ang(f.start),a2=ang(Math.max(f.end,f.start+L*0.004));
+    svg+=`<path d="${arcPath(cx,cy,R+13,R-13,a1,a2)}" fill="${f.color}" opacity=".9" data-fi="${i}" style="cursor:pointer"><title>${esc(f.name)} (${fmt(f.start+1)}–${fmt(f.end)})</title></path>`;
+    const mid=(a1+a2)/2,lr=R+34,tx=cx+lr*Math.cos(mid),ty=cy+lr*Math.sin(mid);
+    const anchor=Math.cos(mid)>0.25?"start":Math.cos(mid)<-0.25?"end":"middle";
+    svg+=`<line x1="${cx+(R+14)*Math.cos(mid)}" y1="${cy+(R+14)*Math.sin(mid)}" x2="${cx+(lr-5)*Math.cos(mid)}" y2="${cy+(lr-5)*Math.sin(mid)}" stroke="var(--ink-soft)" stroke-width="1"/>`;
+    svg+=`<text class="maplabel" x="${tx}" y="${ty+4}" text-anchor="${anchor}">${esc(f.name)}${f.strand<0?" ◄":" ►"}</text>`;
+  });
+  // enzyme ticks
+  const mode=$("mapenz").value;
+  if(mode!=="none"){
+    const rep=enzymeReport().filter(e=>e.pos.length&&(mode==="unique"?e.pos.length===1:e.pos.length<=2));
+    const marks=rep.flatMap(e=>e.pos.map(p=>({name:e.name,p}))).sort((x,y)=>x.p-y.p);
+    let tier=0,lastAng=-99;
+    for(const m of marks){
+      const a=ang(m.p);
+      tier=(a-lastAng)<0.30 ? (tier+1)%3 : 0; lastAng=a;
+      svg+=`<line x1="${cx+(R-16)*Math.cos(a)}" y1="${cy+(R-16)*Math.sin(a)}" x2="${cx+(R-28)*Math.cos(a)}" y2="${cy+(R-28)*Math.sin(a)}" stroke="var(--cut)" stroke-width="1.4"/>`;
+      const lr=R-44-tier*14,anchor=Math.cos(a)>0.25?"end":Math.cos(a)<-0.25?"start":"middle";
+      svg+=`<text class="enzlabel" x="${cx+lr*Math.cos(a)}" y="${cy+lr*Math.sin(a)+3}" text-anchor="${anchor}">${m.name} ${fmt(m.p+1)}</text>`;
+    }
+  }
+  svg+=`<text class="center1" x="${cx}" y="${cy-4}" text-anchor="middle">${esc(S.name)}</text>`;
+  svg+=`<text class="center2" x="${cx}" y="${cy+16}" text-anchor="middle">${fmt(L)} bp · ${S.circular?"circular":"linear"}</text></svg>`;
+  wrap.innerHTML=svg;
+  wrap.querySelectorAll("[data-fi]").forEach(el=>el.addEventListener("click",()=>{
+    const f=S.features[+el.dataset.fi];setSel(f.start,f.end);}));
+  renderLinear();
+}
+function renderLinear(){
+  const L=S.seq.length,W=Math.max(700,$("work").clientWidth-40),H=86,pad=30;
+  const x=p=>pad+(p/L)*(W-2*pad);
+  let svg=`<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" preserveAspectRatio="none" role="img" aria-label="Linear map">`;
+  svg+=`<line x1="${pad}" y1="46" x2="${W-pad}" y2="46" stroke="var(--line)" stroke-width="3"/>`;
+  const step=Math.pow(10,Math.floor(Math.log10(L||1)))/(L/Math.pow(10,Math.floor(Math.log10(L||1)))>5?1:2)||100;
+  for(let p=0;p<=L;p+=step){svg+=`<line x1="${x(p)}" y1="46" x2="${x(p)}" y2="52" stroke="var(--ink-soft)"/><text x="${x(p)}" y="66" text-anchor="middle" style="font-size:9.5px" fill="var(--ink-soft)">${fmt(p)}</text>`;}
+  if(S.sel.b>S.sel.a)svg+=`<rect x="${x(S.sel.a)}" y="36" width="${Math.max(2,x(S.sel.b)-x(S.sel.a))}" height="20" fill="var(--sel)"/>`;
+  S.features.forEach((f,i)=>{
+    const x1=x(f.start),wid=Math.max(3,x(f.end)-x1),y=40,h=12,ah=Math.min(8,wid);
+    const d=f.strand<0? `M${x1+wid},${y} L${x1+ah},${y} L${x1},${y+h/2} L${x1+ah},${y+h} L${x1+wid},${y+h} Z`
+                      : `M${x1},${y} L${x1+wid-ah},${y} L${x1+wid},${y+h/2} L${x1+wid-ah},${y+h} L${x1},${y+h} Z`;
+    svg+=`<path d="${d}" fill="${f.color}"><title>${esc(f.name)}</title></path>`;
+    if(wid>34)svg+=`<text x="${x1+wid/2}" y="${y-4}" text-anchor="middle" style="font-size:9.5px" fill="var(--ink)">${esc(f.name)}</text>`;
+  });
+  $("linwrap").innerHTML=svg+"</svg>";
+}
+$("mapenz").addEventListener("change",renderMap);
+
+/* ---- Enzymes tab ---- */
+function renderEnz(){
+  const filt=$("enzfilter").value,rep=enzymeReport().filter(e=>
+    filt==="cutters"?e.pos.length: filt==="unique"?e.pos.length===1: filt==="absent"?!e.pos.length: true);
+  $("enzbody").innerHTML=`<table class="data"><tr><th>Enzyme</th><th>Site</th><th>Cuts</th><th>Positions (cut after)</th></tr>`+
+    rep.map(e=>`<tr><td><b>${e.name}</b>${e.pos.length===1?' <span class="pill">unique</span>':""}</td>
+      <td class="mono">${e.site.slice(0,e.cut)}<span style="color:var(--cut)">▾</span>${e.site.slice(e.cut)}</td>
+      <td>${e.pos.length}</td>
+      <td>${e.pos.slice(0,12).map(p=>`<a href="#" data-goto="${p}" data-len="${e.site.length}" style="color:var(--accent);margin-right:8px">${fmt(p+1)}</a>`).join("")}${e.pos.length>12?"…":""}</td></tr>`).join("")+"</table>";
+}
+$("enzfilter").addEventListener("change",renderEnz);
+$("enzbody").addEventListener("click",e=>{const a=e.target.closest("[data-goto]");if(!a)return;e.preventDefault();
+  curTab="seqpane-outer";renderTabs();setSel(+a.dataset.goto,+a.dataset.goto+ +a.dataset.len,true);});
+
+/* ---- Features tab ---- */
+function renderFeat(){
+  $("featbody").innerHTML=`<table class="data"><tr><th></th><th>Name</th><th>Type</th><th>Range</th><th>Strand</th><th>Length</th><th></th></tr>`+
+    S.features.map((f,i)=>`<tr><td><span class="swatch" style="background:${f.color};display:inline-block"></span></td>
+      <td><b>${esc(f.name)}</b></td><td>${f.type}</td><td>${fmt(f.start+1)}–${fmt(f.end)}</td>
+      <td>${f.strand<0?"−":"+"}</td><td>${fmt(f.end-f.start)} bp</td>
+      <td><button class="ghost" data-edit="${i}">Edit</button><button class="ghost" data-del="${i}" aria-label="Delete ${esc(f.name)}">✕</button></td></tr>`).join("")+"</table>"
+    +( S.features.length?"":'<div class="pane-pad hint">No features.</div>');
+}
+$("featbody").addEventListener("click",e=>{
+  const del=e.target.closest("[data-del]"),ed=e.target.closest("[data-edit]");
+  if(del){S.features.splice(+del.dataset.del,1);commit("Deleted feature");}
+  if(ed)featureDialog(S.features[+ed.dataset.edit]);
+});
+function featureDialog(f){
+  const isNew=!f;
+  f=f||{name:"",type:"misc_feature",start:S.sel.a,end:S.sel.b>S.sel.a?S.sel.b:S.sel.a+1,strand:1,color:"var(--gold)"};
+  openDlg(`<h3>${isNew?"Add":"Edit"} feature</h3>
+    <div class="frow"><label>Name</label><input id="fx-name" type="text" value="${esc(f.name)}" required></div>
+    <div class="frow"><label>Type</label><select id="fx-type">${["CDS","promoter","terminator","rep_origin","misc_feature","gene","primer_bind"].map(t=>`<option ${t===f.type?"selected":""}>${t}</option>`).join("")}</select></div>
+    <div class="frow"><label>Start (1-based)</label><input id="fx-a" type="number" min="1" value="${f.start+1}"></div>
+    <div class="frow"><label>End</label><input id="fx-b" type="number" min="1" value="${f.end}"></div>
+    <div class="frow"><label>Strand</label><select id="fx-s"><option value="1" ${f.strand>0?"selected":""}>+ (top)</option><option value="-1" ${f.strand<0?"selected":""}>− (bottom)</option></select></div>
+    <div class="frow"><label>Color</label><select id="fx-c">${[["gold","var(--gold)"],["blue","var(--blue)"],["green","var(--green)"],["violet","var(--violet)"],["rose","var(--rose)"],["slate","var(--slate)"]].map(([n,v])=>`<option value="${v}" ${v===f.color?"selected":""}>${n}</option>`).join("")}</select></div>`,
+    ()=>{f.name=$("fx-name").value||"feature";f.type=$("fx-type").value;
+      f.start=Math.max(0,+$("fx-a").value-1);f.end=Math.min(S.seq.length,Math.max(f.start+1,+$("fx-b").value));
+      f.strand=+$("fx-s").value;f.color=$("fx-c").value;
+      if(isNew)S.features.push(f);S.features.sort((x,y)=>x.start-y.start);
+      commit((isNew?"Added":"Edited")+` feature “${f.name}”`);});
+}
+$("b-addfeat").addEventListener("click",()=>{ if(S.sel.b<=S.sel.a)return msg("Select a range in the Sequence tab first");featureDialog(null);});
+
+/* ---- ORFs ---- */
+$("b-orfscan").addEventListener("click",()=>{
+  const min=+$("orfmin").value||100,L=S.seq.length,out=[];
+  const scan=(seq,strand)=>{
+    for(let fr=0;fr<3;fr++){
+      let i=fr;
+      while(i+3<=seq.length){
+        if(seq.substr(i,3)==="ATG"){
+          let j=i+3;while(j+3<=seq.length&&!["TAA","TAG","TGA"].includes(seq.substr(j,3)))j+=3;
+          if(j+3<=seq.length&&(j+3-i)/3-1>=min){
+            const s=strand>0?i:L-(j+3),e=strand>0?j+3:L-i;
+            out.push({start:s,end:e,strand,frame:strand*(fr+1),aa:(j+3-i)/3-1,prot:translate(seq.slice(i,j))});
+            i=j+3;continue;
+          }
+          i=j+3>seq.length?seq.length:i+3;
+        } else i+=3;
+      }
+    }};
+  scan(S.seq,1);scan(revcomp(S.seq),-1);
+  out.sort((a,b)=>b.aa-a.aa);
+  $("orfbody").className="";
+  $("orfbody").innerHTML=out.length?`<table class="data"><tr><th>Frame</th><th>Range</th><th>Length</th><th>Protein (start)</th><th></th></tr>`+
+    out.map((o,i)=>`<tr><td>${o.frame>0?"+":""}${o.frame}</td><td><a href="#" data-oi="${i}" style="color:var(--accent)">${fmt(o.start+1)}–${fmt(o.end)}</a></td>
+      <td>${fmt(o.aa)} aa</td><td class="mono">${o.prot.slice(0,40)}${o.prot.length>40?"…":""}</td>
+      <td><button class="ghost" data-oadd="${i}">＋ feature</button></td></tr>`).join("")+"</table>"
+    :'<div class="pane-pad hint">No ORFs at this threshold.</div>';
+  $("orfbody")._orfs=out; msg(`${out.length} ORF(s) ≥ ${min} aa`);
+});
+$("orfbody").addEventListener("click",e=>{
+  const a=e.target.closest("[data-oi]"),ad=e.target.closest("[data-oadd]");const orfs=$("orfbody")._orfs||[];
+  if(a){e.preventDefault();const o=orfs[+a.dataset.oi];curTab="seqpane-outer";renderTabs();setSel(o.start,o.end,true);}
+  if(ad){const o=orfs[+ad.dataset.oadd];
+    S.features.push({name:`ORF ${o.aa} aa`,type:"CDS",start:o.start,end:o.end,strand:o.strand,color:"var(--blue)"});
+    S.features.sort((x,y)=>x.start-y.start);commit("Added ORF as feature");}
+});
+
+/* ---- Primers ---- */
+function renderPrimers(){
+  $("primbody").innerHTML=`<table class="data"><tr><th>Name</th><th>Sequence 5′→3′</th><th>Len</th><th>Tm</th><th>GC</th><th>Binds</th><th></th></tr>`+
+    S.primers.map((p,i)=>`<tr><td><b>${esc(p.name)}</b></td><td class="mono">${esc(p.seq||"—")}</td>
+      <td>${p.seq?p.seq.length:p.end-p.start}</td><td>${p.seq?tm(p.seq).toFixed(1)+" °C":"—"}</td>
+      <td>${p.seq?gc(p.seq).toFixed(0)+"%":"—"}</td>
+      <td>${p.start>=0?`<a href="#" data-pg="${i}" style="color:var(--accent)">${fmt(p.start+1)}–${fmt(p.end)} (${p.strand<0?"−":"+"})</a>`:"no site"}</td>
+      <td><button class="ghost" data-pdel="${i}">✕</button></td></tr>`).join("")+"</table>"
+    +(S.primers.length?"":'<div class="pane-pad hint">No primers.</div>');
+}
+$("primbody").addEventListener("click",e=>{
+  const g=e.target.closest("[data-pg]"),d=e.target.closest("[data-pdel]");
+  if(g){e.preventDefault();const p=S.primers[+g.dataset.pg];curTab="seqpane-outer";renderTabs();setSel(p.start,p.end,true);}
+  if(d){S.primers.splice(+d.dataset.pdel,1);commit("Deleted primer");}
+});
+$("b-addprimer").addEventListener("click",()=>{
+  openDlg(`<h3>Add primer</h3>
+    <div class="frow"><label>Name</label><input id="px-name" type="text" value="primer ${S.primers.length+1}"></div>
+    <div class="frow"><label>Sequence</label><input id="px-seq" type="text" placeholder="5′→3′, ACGT" required></div>`,
+    ()=>{const seq=$("px-seq").value.toUpperCase().replace(/[^ACGT]/g,"");if(!seq)return;
+      let start=S.seq.indexOf(seq),strand=1;
+      if(start<0){const r=S.seq.indexOf(revcomp(seq));if(r>=0){start=r;strand=-1;}}
+      S.primers.push({name:$("px-name").value||"primer",seq,start,end:start>=0?start+seq.length:-1,strand});
+      commit(`Added primer (${start>=0?"binds at "+fmt(start+1):"no binding site"})`);});
+});
+function drawGC(){
+  const c=$("gcplot"),ctx=c.getContext("2d"),L=S.seq.length,W=c.width,H=c.height,win=40;
+  const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  ctx.clearRect(0,0,W,H); if(L<win)return;
+  ctx.strokeStyle=css("--line");ctx.beginPath();ctx.moveTo(0,H/2);ctx.lineTo(W,H/2);ctx.stroke();
+  ctx.fillStyle=css("--ink-soft");ctx.font="10px sans-serif";ctx.fillText("50%",4,H/2-3);
+  ctx.strokeStyle=css("--accent");ctx.lineWidth=1.5;ctx.beginPath();
+  for(let x=0;x<W;x++){const p=Math.floor(x/W*(L-win));const g=gc(S.seq.substr(p,win));
+    const y=H-(g/100)*H; x?ctx.lineTo(x,y):ctx.moveTo(x,y);}
+  ctx.stroke();
+}
+
+/* ---- History ---- */
+function renderHist(){
+  $("histbody").innerHTML=`<table class="data"><tr><th>Time</th><th>Action</th><th>Length after</th></tr>`+
+    S.history.map(h=>`<tr><td>${h.t}</td><td>${esc(h.label)}</td><td>${fmt(h.len)} bp</td></tr>`).join("")+"</table>";
+}
+
+/* ---- Digest ---- */
+$("b-digest").addEventListener("click",()=>{
+  const cutters=enzymeReport().filter(e=>e.pos.length);
+  openDlg(`<h3>Simulate restriction digest</h3>
+    <div class="frow"><label>Enzymes</label><select id="dg-e" multiple size="8" style="flex:1">${cutters.map(e=>`<option value="${e.name}">${e.name} (${e.pos.length}×)</option>`).join("")}</select></div>
+    <div class="hint" style="margin-bottom:8px">Ctrl/Cmd-click to combine enzymes.</div><div id="dg-out"></div>`,
+    null,"Close");
+  $("dg-e").addEventListener("change",()=>{
+    const sel=[...$("dg-e").selectedOptions].map(o=>o.value);
+    const cuts=[...new Set(cutters.filter(e=>sel.includes(e.name)).flatMap(e=>e.pos.map(p=>(p+e.cut)%S.seq.length)))].sort((a,b)=>a-b);
+    let frags=[];
+    if(!cuts.length)frags=[];
+    else if(S.circular)frags=cuts.map((c,i)=>{const n=cuts[(i+1)%cuts.length];return (n-c+S.seq.length)%S.seq.length||S.seq.length;});
+    else{frags=[cuts[0],...cuts.slice(1).map((c,i)=>c-cuts[i]),S.seq.length-cuts[cuts.length-1]].filter(x=>x>0);}
+    frags.sort((a,b)=>b-a);
+    $("dg-out").innerHTML=cuts.length?`<b>${cuts.length} cut(s) → ${frags.length} fragment(s):</b><br>`+
+      frags.map(f=>`<span class="pill" style="margin:2px">${fmt(f)} bp</span>`).join(" "):"<span class='hint'>Pick at least one enzyme.</span>";
+  });
+});
+
+/* ---- Dialog helper ---- */
+function openDlg(html,onOk,okLabel="OK"){
+  const form=$("dlgform");
+  form.innerHTML=html+`<div class="dlg-actions">${onOk?'<button value="cancel" type="button" id="dlg-cancel">Cancel</button>':""}<button class="primary" value="ok">${okLabel}</button></div>`;
+  const dlg=$("dlg");dlg.returnValue="";
+  dlg.onclose=()=>{if(dlg.returnValue==="ok"&&onOk)onOk();};
+  const c=$("dlg-cancel");if(c)c.onclick=()=>dlg.close("cancel");
+  dlg.showModal();
+  const first=form.querySelector("input,select");if(first)first.focus();
+}
+
+/* ---- Toolbar ---- */
+$("b-new").addEventListener("click",()=>openDlg(`<h3>New sequence</h3>
+  <div class="frow"><label>Name</label><input id="nx-name" type="text" value="untitled"></div>
+  <div class="frow"><label>Topology</label><select id="nx-t"><option value="circular">circular</option><option value="linear">linear</option></select></div>
+  <div class="frow" style="align-items:flex-start"><label>Sequence</label><textarea id="nx-seq" placeholder="Paste DNA (whitespace/numbers ignored), or leave empty"></textarea></div>`,
+  ()=>loadDoc({name:$("nx-name").value||"untitled",circular:$("nx-t").value==="circular",
+    seq:$("nx-seq").value.replace(/[^a-zA-Z]/g,"").toUpperCase(),features:[],primers:[]})));
+$("b-open").addEventListener("click",()=>$("filein").click());
+$("filein").addEventListener("change",async e=>{
+  const f=e.target.files[0];if(!f)return;const text=await f.text();
+  const d=/^LOCUS/m.test(text)?parseGenbank(text):parseFasta(text);
+  if(!d.seq)return msg("Could not read a sequence from that file");
+  d.name=d.name==="imported"?f.name.replace(/\.[^.]+$/,""):d.name;
+  loadDoc(d);e.target.value="";
+});
+$("b-savegb").addEventListener("click",()=>download(S.name+".gb",toGenbank()));
+$("b-savefa").addEventListener("click",()=>download(S.name+".fasta",toFasta()));
+$("b-undo").addEventListener("click",doUndo);
+$("b-redo").addEventListener("click",doRedo);
+$("b-delete").addEventListener("click",()=>{const{a,b}=S.sel;b>a?deleteRange(a,b):msg("Nothing selected");});
+$("b-rc").addEventListener("click",()=>{const{a,b}=S.sel;b>a?rcRange(a,b):msg("Nothing selected");});
+$("b-copy").addEventListener("click",()=>{const{a,b}=S.sel;
+  if(b<=a)return msg("Nothing selected");
+  navigator.clipboard?.writeText(S.seq.slice(a,b)).then(()=>msg(`Copied ${fmt(b-a)} bp`),()=>msg("Clipboard unavailable"));});
+$("b-insert").addEventListener("click",()=>openDlg(`<h3>Insert sequence</h3>
+  <div class="frow"><label>At position</label><input id="ix-p" type="number" min="1" value="${S.sel.a+1}"></div>
+  <div class="frow" style="align-items:flex-start"><label>Bases</label><textarea id="ix-s" placeholder="ACGT…"></textarea></div>`,
+  ()=>insertSeq(Math.min(S.seq.length,Math.max(0,+$("ix-p").value-1)),$("ix-s").value)));
+$("b-goto").addEventListener("click",()=>openDlg(`<h3>Go to position</h3>
+  <div class="frow"><label>Position</label><input id="gx-p" type="number" min="1" max="${S.seq.length}" value="1"></div>`,
+  ()=>{curTab="seqpane-outer";renderTabs();const p=Math.min(S.seq.length,Math.max(1,+$("gx-p").value))-1;setSel(p,p,true);}));
+$("b-find").addEventListener("click",findDialog);
+function findDialog(){
+  openDlg(`<h3>Find sequence</h3>
+    <div class="frow"><label>Query</label><input id="qx" type="text" placeholder="IUPAC ok, e.g. GGATCC or GGWCC"></div>
+    <div class="frow"><label></label><label class="hint"><input type="checkbox" id="qx-rc" checked> also search bottom strand</label></div>
+    <div id="qx-out" class="hint"></div>`,
+    null,"Close");
+  $("qx").addEventListener("input",()=>{
+    const q=$("qx").value.toUpperCase().replace(/[^ACGTRYSWKMBDHVN]/g,"");
+    if(q.length<3){$("qx-out").textContent="";return;}
+    const pats=$("qx-rc").checked?[...new Set([q,revcomp(q)])]:[q];
+    const hits=[];
+    for(const pat of pats){const re=iupacRegex(pat);let m;
+      while((m=re.exec(S.seq))!==null&&hits.length<200){hits.push(m.index);re.lastIndex=m.index+1;}}
+    hits.sort((a,b)=>a-b);
+    $("qx-out").innerHTML=hits.length?`${hits.length} match(es): `+hits.slice(0,30).map(h=>`<a href="#" data-h="${h}" data-l="${q.length}" style="color:var(--accent);margin-right:6px">${fmt(h+1)}</a>`).join("")+(hits.length>30?"…":""):"No matches.";
+  });
+  $("qx-out").addEventListener("click",e=>{const a=e.target.closest("[data-h]");if(!a)return;e.preventDefault();
+    $("dlg").close();curTab="seqpane-outer";renderTabs();setSel(+a.dataset.h,+a.dataset.h+ +a.dataset.l,true);});
+}
+$("topology").addEventListener("change",e=>{S.circular=e.target.value==="circular";commit(`Set topology: ${e.target.value}`);});
+document.addEventListener("keydown",e=>{
+  if((e.ctrlKey||e.metaKey)&&e.key==="z"){doUndo();e.preventDefault();}
+  else if((e.ctrlKey||e.metaKey)&&(e.key==="y"||(e.shiftKey&&e.key==="Z"))){doRedo();e.preventDefault();}
+  else if((e.ctrlKey||e.metaKey)&&e.key==="f"){findDialog();e.preventDefault();}
+});
+
+/* ================= Boot ================= */
+function renderAll(){renderTabs();renderStatus();renderSidebar();renderSeq();renderMap();renderEnz();renderFeat();renderPrimers();renderHist();if(curTab==="primpane")drawGC();}
+loadDoc(demoPlasmid());
+window.addEventListener("resize",renderLinear);
+</script>
