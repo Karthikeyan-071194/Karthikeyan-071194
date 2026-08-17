@@ -353,7 +353,16 @@ function loadDoc(d){
   S._last=snapshot(); S.history.unshift({t:new Date().toLocaleTimeString(),label:`Opened ${d.name} (${fmt(d.seq.length)} bp)`,len:d.seq.length});
   renderAll();
 }
-function download(fn,text){const a=document.createElement("a");
+async function download(fn,text){
+  // Inside the claude.ai artifact viewer, plain download links are inert;
+  // saves must go through the granted downloads capability (txt-only allowlist).
+  const dl=(typeof claude!=="undefined"&&claude?.use)?await claude.use("downloads"):null;
+  if(dl){
+    try{await dl.save({filename:fn+".txt",data:text});msg(`Saved ${fn}.txt`);}
+    catch(e){msg(e&&e.code==="declined"?"Save cancelled":"Save failed: "+(e&&e.message||e));}
+    return;
+  }
+  const a=document.createElement("a");
   a.href=URL.createObjectURL(new Blob([text],{type:"text/plain"}));a.download=fn;a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),5000);}
 
